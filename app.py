@@ -1,5 +1,6 @@
-# sking_tales_studio.py - Sking Tales - v2: 8 DIFFERENT STORY ENGINES
-# No more "40-year secret + stranger" in every tale.
+# sking_tales_studio.py - Sking Tales - v2.1 FULL FIXED
+# FIXED: Old series crash, Chapter 2 not showing, End Series not saving
+# 8 DIFFERENT STORY ENGINES - No more "40-year secret + stranger" in every tale
 # 1 Tale = 1 Genre, 1 to 100+ Chapters, ~90 sec each. Same hero, same story, never resets.
 import json, os, threading, random, smtplib
 from datetime import datetime
@@ -19,9 +20,8 @@ def lagos_now():
     return datetime.now(LAGOS)
 
 # ============================================================
-# NEW: 8 STORY ENGINES - EACH ONE IS A DIFFERENT WORLD
+# 8 STORY ENGINES - EACH ONE IS A DIFFERENT WORLD
 # ============================================================
-# Each engine has: heroes, place, second char, premise, beats, title
 STORY_ENGINES = [
 {
  "genre": "Forbidden Love",
@@ -295,26 +295,49 @@ def make_title(engine, hero_name):
     t = random.choice(engine["titles"])
     return t.replace("{hero}", hero_name)
 
+def get_engine_for_series(series):
+    if series.get("engine") and isinstance(series.get("engine"), dict) and "beats" in series["engine"]:
+        return series["engine"]
+    genre = series.get("genre", "")
+    for e in STORY_ENGINES:
+        if e["genre"] == genre:
+            series["engine"] = e
+            return e
+    title = (series.get("title") or "").lower()
+    if "love" in title or "marry" in title:
+        pick = STORY_ENGINES[0]
+    elif "friend" in title or "betray" in title:
+        pick = STORY_ENGINES[1]
+    elif "lost" in title or "millionaire" in title:
+        pick = STORY_ENGINES[2]
+    elif "brother" in title or "war" in title:
+        pick = STORY_ENGINES[4]
+    else:
+        pick = random.choice(STORY_ENGINES)
+    series["engine"] = pick
+    series["genre"] = pick["genre"]
+    if not series.get("hero"):
+        series["hero"] = random.choice(pick["heroes"])
+    if not series.get("place"):
+        series["place"] = random.choice(pick["places"])
+    return pick
+
 def build_chapter(series, chapter_num):
     hero_desc, hero_name = series["hero"]
     hero_up = hero_name.upper()
     place = series["place"]
-    engine = series["engine"]
+    engine = get_engine_for_series(series)
     title = series["title"]
-    # Each genre has its own beats - NO shared 40-year secret beats
     beats = engine["beats"]
     beat = beats[(chapter_num - 1) % len(beats)]
     second = random.choice(engine["second"])
     premise = engine["premise"]
     detail = engine["detail"]
-    genre_tag = engine["tag"]
-
     escalation = ""
     if chapter_num >= 20: escalation = " This is no longer just about him. Now, other lives are at stake too."
     if chapter_num >= 50: escalation = " He has come too far to turn back. If he stops now, everything he sacrificed will be for nothing."
     if chapter_num >= 80: escalation = " This is the final stretch. Every truth is about to come out at once."
     hook = random.choice(HOOKS)
-
     if chapter_num == 1:
         intro_line = f"{hook} Welcome to Sking Tales. {title} - Chapter 1."
         dialogue = f"""SCENE: {place}. {hero_up} is alone, thinking about his life.
@@ -352,15 +375,13 @@ NARRATOR: And then... his phone rang. And everything changed again."""
 {hero_up}: "Not yet. But tomorrow... tomorrow I will find out. And it will change everything."
 {second}: "Then I will be here tomorrow. Same time. Don't keep me waiting."
 NARRATOR: {hero_name} looked at the door. His hands were shaking. And then someone knocked from the other side."""
-
     script = f"""{intro_line}
 
 {dialogue}
 
 Follow Sking Tales NOW, because Chapter {chapter_num+1} comes tomorrow and you will not believe what happens next. Comment 'CHAPTER {chapter_num+1}' if you want it fast.
 """.strip()
-
-    yt_desc = f"""{title} - Chapter {chapter_num} | {genre_tag} | Sking Tales | ~90 sec
+    yt_desc = f"""{title} - Chapter {chapter_num} | {engine["tag"]} | Sking Tales | ~90 sec
 
 {hero_desc} in {place} {premise}.
 
@@ -382,7 +403,7 @@ Follow @SkingTales for Chapter {chapter_num+1}
 """
     word_count = len(script.split())
     return {
-        "niche": f"{genre_tag} | Sking Tales",
+        "niche": f"{engine['tag']} | Sking Tales",
         "title": f"{title} - Chapter {chapter_num} | Sking Tales",
         "original_title": title, "chapter": chapter_num,
         "hero": hero_desc, "place": place, "genre": engine["genre"],
@@ -399,7 +420,6 @@ Follow @SkingTales for Chapter {chapter_num+1}
     }
 
 def new_series():
-    # Pick ONE engine - this is what stops all stories being alike
     engine = random.choice(STORY_ENGINES)
     h = random.choice(engine["heroes"]); p = random.choice(engine["places"])
     title = make_title(engine, h[1])
@@ -472,8 +492,8 @@ HTML = """
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sking Tales Studio - Endless Series</title>
 <style>body{font-family:Arial,sans-serif;background:#0f1115;color:#fff;margin:0;padding:16px}h1{font-size:24px}button{background:#ff0000;color:#fff;border:0;padding:14px 20px;font-size:18px;border-radius:10px;width:100%;cursor:pointer;margin-top:10px}.green{background:#00c853}.blue{background:#2196f3}.orange{background:#ff9800;color:#000}.purple{background:#673ab7}.black{background:#000;border:2px solid #fff}.card{background:#1c1f26;padding:14px;border-radius:12px;margin-top:14px}.tag{background:#ff9800;color:#000;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:bold}.muted{color:#aaa}textarea{width:100%;height:280px;background:#111;color:#fff;border:1px solid #333;border-radius:8px;padding:10px}select{width:100%;padding:12px;font-size:16px;border-radius:8px;background:#1c1f26;color:#fff}.tabbar{display:flex;gap:8px;margin-top:12px}.tabbar button{padding:10px;font-size:15px}.tabbar button.active{background:#fff;color:#000}.warn{background:#3a2a00;border:2px solid #ff9800;padding:12px;border-radius:10px;margin-top:12px}.big{font-size:20px;font-weight:bold}</style></head>
-<body><h1>🎬 Sking Tales Studio</h1><p class="muted">American / European Movie Tales | Endless Series | ~90 sec per chapter | YouTube Shorts (max 3 min) + TikTok (max 10 min)</p>
-<div class="warn">✅ <b>How It Works NOW:</b><br>1) <b>START NEW SERIES</b> = New hero, New Genre<br>2) <b>NEXT CHAPTER</b> = SAME hero, SAME story<br>3) <b>Your story is SAVED in this browser</b> — refresh, close tab, come back, it is still here until you press END SERIES or START NEW SERIES.<br>⚠️ DO NOT press START NEW SERIES while series is still going.</div>
+<body><h1>🎬 Sking Tales Studio</h1><p class="muted">American / European Movie Tales | Endless Series | ~90 sec per chapter | YouTube Shorts + TikTok</p>
+<div class="warn">✅ <b>How It Works:</b><br>1) <b>START NEW SERIES</b> = New hero, New Genre<br>2) <b>NEXT CHAPTER</b> = SAME hero, SAME story<br>3) <b>END SERIES</b> = Saves it in ALL SERIES, then you can start new one.<br>⚠️ DO NOT press START NEW SERIES while series is still going.</div>
 <div class="tabbar"><button id="tabHome" class="active" onclick="showTab('home')">🏠 CURRENT SERIES</button><button id="tabSaved" onclick="showTab('saved')">📂 ALL SERIES (<span id="savedCount">0</span>)</button></div>
 <div id="view-home">
 <div class="card" id="seriesInfo"><span class="muted">No active series yet. Press START NEW SERIES.</span></div>
@@ -487,26 +507,35 @@ HTML = """
 <div id="view-saved" style="display:none"><button onclick="showTab('home')">⬅ BACK</button><div id="savedOut"></div></div>
 <script>
 let CURRENT=null; let CURRENT_SERIES=null;
-const LS_KEY='sking_tales_saved_v2';
+const LS_KEY='sking_tales_saved_v3';
+const LS_ALL_KEY='sking_tales_all_series_v3';
+function getAllLocal(){ try{ return JSON.parse(localStorage.getItem(LS_ALL_KEY)||'[]'); }catch(e){ return []; } }
 function saveToLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({series:CURRENT_SERIES, current:CURRENT, savedAt:new Date().toISOString()})); }catch(e){} }
+function saveSeriesToAllList(series){ try{ let list=getAllLocal(); let idx=list.findIndex(s=>s.title===series.title); if(idx>=0) list[idx]=series; else list.push(series); localStorage.setItem(LS_ALL_KEY, JSON.stringify(list)); }catch(e){} }
 function loadFromLocal(){ try{ let raw=localStorage.getItem(LS_KEY); if(!raw) return false; let d=JSON.parse(raw); if(!d || !d.series) return false; CURRENT_SERIES=d.series; CURRENT=d.current; return true; }catch(e){ return false; } }
-function clearLocal(){ try{ localStorage.removeItem(LS_KEY); }catch(e){} }
 function showTab(n){document.getElementById('view-home').style.display=n==='home'?'block':'none';document.getElementById('view-saved').style.display=n==='saved'?'block':'none';document.getElementById('tabHome').classList.toggle('active',n==='home');document.getElementById('tabSaved').classList.toggle('active',n==='saved');if(n==='saved')viewSaved();}
-async function startSeries(){if(CURRENT_SERIES && CURRENT_SERIES.status==='active'){if(!confirm('You already have an ACTIVE series: '+CURRENT_SERIES.title+' - Chapter '+CURRENT_SERIES.current_chapter+'. Start a NEW one? This will end the old one.')) return;}document.getElementById('status').innerText='Starting new series...';let d=await (await fetch('/api/start-series',{method:'POST'})).json();CURRENT_SERIES=d.series;CURRENT={ideas:[d.chapter]};saveToLocal();render();document.getElementById('status').innerText='New Series Started! Chapter 1 ready. Saved in browser.';}
-async function nextChapter(){if(!CURRENT_SERIES){alert('Start a series first!');return;}document.getElementById('status').innerText='Generating next chapter...';let d=await (await fetch('/api/next-chapter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:CURRENT_SERIES.title})})).json();if(!d.ok){alert(d.error||'Error');return;}CURRENT_SERIES=d.series;CURRENT={ideas:[d.chapter]};saveToLocal();render();document.getElementById('status').innerText='Chapter '+d.chapter.chapter+' ready! Saved!';}
-async function endSeries(){if(!CURRENT_SERIES){alert('No active series');return;}if(!confirm('End this series at Chapter '+CURRENT_SERIES.current_chapter+'? You can still see it in ALL SERIES.')) return;await fetch('/api/end-series',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:CURRENT_SERIES.title})});CURRENT_SERIES.status='ended';saveToLocal();document.getElementById('status').innerText='Series ended. You can now start a new one.';render();}
+async function startSeries(){if(CURRENT_SERIES && CURRENT_SERIES.status==='active'){if(!confirm('You already have an ACTIVE series: '+CURRENT_SERIES.title+' - Chapter '+CURRENT_SERIES.current_chapter+'. Start a NEW one? This will end the old one.')) return;}document.getElementById('status').innerText='Starting new series...';let d=await (await fetch('/api/start-series',{method:'POST'})).json();CURRENT_SERIES=d.series;CURRENT={ideas:[d.chapter]};saveToLocal();saveSeriesToAllList(CURRENT_SERIES);render();document.getElementById('status').innerText='New Series Started! Chapter 1 ready. Saved in browser.';}
+async function nextChapter(){if(!CURRENT_SERIES){alert('Start a series first!');return;}document.getElementById('status').innerText='Generating next chapter...';let res=await fetch('/api/next-chapter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:CURRENT_SERIES.title})});let d=await res.json();if(!d.ok){alert('Error: '+(d.error||'No active series'));return;}CURRENT_SERIES=d.series;CURRENT={ideas:[d.chapter]};saveToLocal();saveSeriesToAllList(CURRENT_SERIES);render();document.getElementById('status').innerText='Chapter '+d.chapter.chapter+' ready! Saved!';}
+async function endSeries(){if(!CURRENT_SERIES){alert('No active series');return;}if(!confirm('End this series at Chapter '+CURRENT_SERIES.current_chapter+'? You can still see it in ALL SERIES.')) return;try{await fetch('/api/end-series',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:CURRENT_SERIES.title})});}catch(e){} CURRENT_SERIES.status='ended'; saveToLocal(); saveSeriesToAllList(CURRENT_SERIES); document.getElementById('status').innerText='Series ENDED and SAVED in browser. Check ALL SERIES.'; render();}
 async function sendDigest(){document.getElementById('status').innerText='Sending email...';let r=await (await fetch('/send-digest')).json();alert(r.result||'Sent!');document.getElementById('status').innerText=r.result||'Sent';}
-function render(){if(!CURRENT) return;let s=CURRENT_SERIES;document.getElementById('seriesInfo').innerHTML='<span class="tag">ACTIVE SERIES \\u2022 Chapter '+s.current_chapter+' / 100+ \\u2022 '+ (s.genre||'') +'</span><br><span class="big">'+s.title+'</span><br><span class="muted">'+s.hero[0]+' in '+s.place+'</span><br><span class="muted">Genre: '+ (s.genre||'') +'</span><br><span style="color:#00ff88">\\u2705 Saved in browser - safe on refresh</span>';let j=CURRENT.ideas[0];let h='<div class="card"><span class="tag">Chapter '+j.chapter+' \\u2022 ~'+(j.duration_estimate_sec||90)+' sec \\u2022 '+ (j.word_count||'') +' words \\u2022 YT + TikTok</span><br><b style="font-size:19px">'+j.title+'</b><br><span class="muted">'+j.idea+'</span><br><br><b>\\ud83c\\udfac MOVIE SCRIPT - Chapter '+j.chapter+' (Characters Talk):</b><textarea id="script-0">'+j.script+'</textarea><button class="green" onclick="copyText(\\'script-0\\')">\\ud83d\\udccb Copy Chapter Script For CapCut</button><b>\\u25b6\\ufe0f YOUTUBE:</b><textarea id="desc-0">'+j.description+'</textarea><button onclick="copyText(\\'desc-0\\')">\\ud83d\\udccb Copy YouTube Description</button><b>\\ud83c\\udfb5 TIKTOK CAPTION:</b><textarea id="tiktok-0" style="background:#000;border:2px solid #ff0050">'+j.tiktok_caption+'</textarea><button class="black" onclick="copyText(\\'tiktok-0\\')">\\ud83d\\udccb Copy TikTok Caption</button><b>#\\ufe0f\\u20e3 HASHTAGS:</b><textarea id="hash-0" style="height:60px">'+j.hashtags+'</textarea><button onclick="copyText(\\'hash-0\\')">\\ud83d\\udccb Copy Hashtags</button><b>\\ud83d\\uddbc\\ufe0f THUMBNAIL:</b><textarea id="thumb-0" style="height:80px">'+j.thumbnail+'</textarea><button class="orange" onclick="copyText(\\'thumb-0\\')">\\ud83d\\udccb Copy Thumbnail</button></div>';document.getElementById('out').innerHTML=h;}
+function render(){if(!CURRENT) return;let s=CURRENT_SERIES;document.getElementById('seriesInfo').innerHTML='<span class="tag">'+s.status.toUpperCase()+' SERIES \\u2022 Chapter '+s.current_chapter+' / 100+ \\u2022 '+ (s.genre||'') +'</span><br><span class="big">'+s.title+'</span><br><span class="muted">'+s.hero[0]+' in '+s.place+'</span><br><span class="muted">Genre: '+ (s.genre||'') +'</span><br><span style="color:#00ff88">\\u2705 Saved in browser - safe on refresh</span>';let j=CURRENT.ideas[0];let h='<div class="card"><span class="tag">Chapter '+j.chapter+' \\u2022 ~'+(j.duration_estimate_sec||90)+' sec \\u2022 '+ (j.word_count||'') +' words \\u2022 YT + TikTok</span><br><b style="font-size:19px">'+j.title+'</b><br><span class="muted">'+j.idea+'</span><br><br><b>\\ud83c\\udfac MOVIE SCRIPT - Chapter '+j.chapter+' (Characters Talk):</b><textarea id="script-0">'+j.script+'</textarea><button class="green" onclick="copyText(\\'script-0\\')">\\ud83d\\udccb Copy Chapter Script For CapCut</button><b>\\u25b6\\ufe0f YOUTUBE:</b><textarea id="desc-0">'+j.description+'</textarea><button onclick="copyText(\\'desc-0\\')">\\ud83d\\udccb Copy YouTube Description</button><b>\\ud83c\\udfb5 TIKTOK CAPTION:</b><textarea id="tiktok-0" style="background:#000;border:2px solid #ff0050">'+j.tiktok_caption+'</textarea><button class="black" onclick="copyText(\\'tiktok-0\\')">\\ud83d\\udccb Copy TikTok Caption</button><b>#\\ufe0f\\u20e3 HASHTAGS:</b><textarea id="hash-0" style="height:60px">'+j.hashtags+'</textarea><button onclick="copyText(\\'hash-0\\')">\\ud83d\\udccb Copy Hashtags</button><b>\\ud83d\\uddbc\\ufe0f THUMBNAIL:</b><textarea id="thumb-0" style="height:80px">'+j.thumbnail+'</textarea><button class="orange" onclick="copyText(\\'thumb-0\\')">\\ud83d\\udccb Copy Thumbnail</button></div>';document.getElementById('out').innerHTML=h;}
 async function copyText(id){let ta=document.getElementById(id);try{ await navigator.clipboard.writeText(ta.value); alert('Copied! Paste into CapCut / YouTube / TikTok. Your story is still saved.'); }catch(e){ ta.select(); document.execCommand('copy'); alert('Copied!'); }}
 async function load(){
-  if(loadFromLocal() && CURRENT_SERIES && CURRENT_SERIES.status==='active'){
-    render(); document.getElementById('status').innerText='Restored from saved: '+CURRENT_SERIES.title+' - Chapter '+CURRENT_SERIES.current_chapter+' (refresh safe)';
-    try{ let d=await (await fetch('/api/series')).json(); document.getElementById('savedCount').innerText=(d.series||[]).length; }catch(e){}
+  if(loadFromLocal() && CURRENT_SERIES){
+    render(); document.getElementById('status').innerText='Restored from saved: '+CURRENT_SERIES.title+' - Chapter '+CURRENT_SERIES.current_chapter;
+    try{ let d=await (await fetch('/api/series')).json(); document.getElementById('savedCount').innerText=Math.max((d.series||[]).length, getAllLocal().length); }catch(e){ document.getElementById('savedCount').innerText=getAllLocal().length; }
     return;
   }
-  let d=await (await fetch('/api/series')).json();let list=d.series||[];let active=list.filter(x=>x.status==='active');document.getElementById('savedCount').innerText=list.length;if(active.length){CURRENT_SERIES=active[active.length-1];let last=CURRENT_SERIES.chapters[CURRENT_SERIES.chapters.length-1];CURRENT={ideas:[last]};saveToLocal();render();document.getElementById('status').innerText='Resumed: '+CURRENT_SERIES.title+' - Chapter '+CURRENT_SERIES.current_chapter;}
+  let d=await (await fetch('/api/series')).json();let list=d.series||[];let active=list.filter(x=>x.status==='active');document.getElementById('savedCount').innerText=Math.max(list.length, getAllLocal().length);if(active.length){CURRENT_SERIES=active[active.length-1];let last=CURRENT_SERIES.chapters[CURRENT_SERIES.chapters.length-1];CURRENT={ideas:[last]};saveToLocal();saveSeriesToAllList(CURRENT_SERIES);render();document.getElementById('status').innerText='Resumed: '+CURRENT_SERIES.title+' - Chapter '+CURRENT_SERIES.current_chapter;}
 }
-async function viewSaved(){let d=await (await fetch('/api/series')).json();let list=d.series||[];if(!list.length){document.getElementById('savedOut').innerHTML='<p>No series yet. Your current series is saved in this browser.</p>';return;}let h='';list.forEach((s,i)=>{h+='<div class="card"><b>'+s.title+'</b> — '+s.status+' \\u2022 '+s.chapters.length+' chapters<br><span class="muted">'+s.hero[0]+' in '+s.place+'</span><br>';s.chapters.forEach((c)=>{h+='<textarea style="height:140px">CH '+c.chapter+': '+c.script+'</textarea>';});h+='</div>';});document.getElementById('savedOut').innerHTML=h;}
+async function viewSaved(){
+  let serverList=[]; try{ let d=await (await fetch('/api/series')).json(); serverList=d.series||[]; }catch(e){}
+  let localList=getAllLocal();
+  let merged={}; serverList.forEach(s=>merged[s.title]=s); localList.forEach(s=>merged[s.title]=s);
+  let list=Object.values(merged);
+  if(!list.length){document.getElementById('savedOut').innerHTML='<p>No series yet. Your current series is saved in this browser.</p>';return;}
+  let h='';list.forEach((s,i)=>{h+='<div class="card"><b>'+s.title+'</b> — '+s.status+' \\u2022 '+s.chapters.length+' chapters<br><span class="muted">'+s.hero[0]+' in '+s.place+'</span><br>';s.chapters.forEach((c)=>{h+='<textarea style="height:140px">CH '+c.chapter+': '+c.script+'</textarea>';});h+='</div>';});document.getElementById('savedOut').innerHTML=h;
+}
 load();
 </script></body></html>
 """
@@ -533,11 +562,21 @@ def api_next():
     if not target:
         for s in reversed(all_series):
             if s.get("status")=="active": target=s; break
-    if not target: return jsonify({"ok": False, "error": "No active series. Start a new series first."})
+    if not target:
+        if title:
+            engine = random.choice(STORY_ENGINES)
+            h = random.choice(engine["heroes"]); p = random.choice(engine["places"])
+            target = {"title": title, "hero": h, "place": p, "engine": engine, "genre": engine["genre"], "current_chapter": 1, "chapters": [], "status": "active", "created_at": lagos_now().isoformat()}
+            all_series.append(target)
+        else:
+            return jsonify({"ok": False, "error": "No active series. Start a new series first."})
     nxt = target["current_chapter"] + 1
     if nxt > 200: return jsonify({"ok": False, "error": "Series reached 200 chapters. End it and start a new one!"})
     target["current_chapter"] = nxt
-    ch = build_chapter(target, nxt)
+    try:
+        ch = build_chapter(target, nxt)
+    except Exception as e:
+        return jsonify({"ok": False, "error": f"Build failed: {str(e)}"})
     target["chapters"].append(ch)
     save_all_series(all_series)
     return jsonify({"ok": True, "series": target, "chapter": ch})
@@ -546,11 +585,12 @@ def api_end():
     data = request.get_json(force=True, silent=True) or {}
     title = data.get("title")
     all_series = load_series()
+    found = False
     for s in reversed(all_series):
         if (not title or s["title"]==title) and s.get("status")=="active":
-            s["status"]="ended"; break
+            s["status"]="ended"; found=True; break
     save_all_series(all_series)
-    return jsonify({"ok": True})
+    return jsonify({"ok": True, "found_on_server": found})
 @app.route("/api/generate-one")
 def gen_one():
     _, ch = new_series(); return jsonify({"idea": ch})
